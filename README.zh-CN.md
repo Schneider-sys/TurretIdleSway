@@ -66,7 +66,8 @@ IdleScanDelay=0
 build.bat
 ```
 
-需要：MSVC v143 (x86) + Windows SDK 10；YRpp 头（`_tmp\gh\Phobos-YRpp`）。
+需要：MSVC v143 (x86) + Windows SDK 10；YRpp 头。脚本默认使用相对路径 `../_tmp/gh/Phobos-YRpp`，
+如果你的头文件在别处，设置环境变量 `YRPP_DIR` 指向包含 `Syringe.h` 的目录即可。
 关键编译宏（build.bat 已带）：`SYR_VER=2`（不定义时 `DEFINE_HOOK` 会被展开成空宏）、
 `HAS_EXCEPTIONS=0`、`NOMINMAX`、`_CRT_SECURE_NO_WARNINGS`、`_WIN32_WINNT=0x0601`。
 

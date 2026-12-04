@@ -72,7 +72,8 @@ Notes:
 build.bat
 ```
 
-Requires MSVC v143 (x86) + Windows SDK 10 and the YRpp headers (`_tmp\gh\Phobos-YRpp`).
+Requires MSVC v143 (x86) + Windows SDK 10 and the YRpp headers. By default the script looks for
+`../_tmp/gh/Phobos-YRpp` relative to itself; set `YRPP_DIR` if your headers live elsewhere.
 Key macros (already in `build.bat`): `SYR_VER=2` (without it `DEFINE_HOOK` expands to nothing),
 `HAS_EXCEPTIONS=0`, `NOMINMAX`, `_CRT_SECURE_NO_WARNINGS`, `_WIN32_WINNT=0x0601`.
 
