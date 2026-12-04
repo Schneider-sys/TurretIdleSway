@@ -2,15 +2,17 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A standalone Syringe extension DLL for Red Alert 2: Yuri's Revenge. Units with a turret
-slowly scan around their base facing while **idle (no target, not moving)**; as soon as a
-target appears, the engine takes over and aims the turret normally — combat is untouched.
+A standalone Syringe extension DLL for Red Alert 2: Yuri's Revenge. Units and turreted
+buildings slowly scan around their base facing while **idle (no target, not moving)**; as soon
+as a target appears, the engine takes over and aims the turret normally — combat is untouched.
 
 ## Enabling (global switch + per-unit override)
 
 - Write `IdleTurretSway=yes` in the `[General]` section to enable globally; `IdleTurretSway=yes/no`
   in a unit section overrides it per unit.
 - If neither is present, the unit is not handled at all.
+- Turreted buildings are handled separately and are opt-in: `BuildingIdleTurretSway=yes`
+  (building section or `[General]`), default `no`.
 - The plugin reads the main rules file (`rulesmd.ini` / `ra2md.ini` / `rules.ini`) **and every ini
   pulled in through `[$Include]` / `[#include]`** (e.g. `rules_china.ini`, `rules_types.ini`).
   Every key is resolved in order: unit section → `[General]` → built-in default.
@@ -27,6 +29,7 @@ target appears, the engine takes over and aims the turret normally — combat is
 | `MaxIdleScanAngle` | Upper bound of scan offset, degrees | 90.0 |
 | `IdleScanAngleReference` | Offset base: `Unit` = unit's current facing (default), `Turret` = fixed turret facing captured on takeover (RA3-like) | Unit |
 | `IdleScanDelay` | Delay before the first scan after going idle, seconds | 0 (immediate) |
+| `BuildingIdleTurretSway` | Whether turreted buildings (BuildingClass) sway when idle; opt-in per building/`[General]` | `no` |
 
 Example (see `settings.example.ini` for a full template):
 
@@ -59,6 +62,15 @@ Notes:
   `Turret`: the turret facing at takeover time is kept as a fixed base; this is an approximation of
   RA3's `NaturalTurretAngle`, which the YR engine does not expose.
 
+## Buildings
+
+Turreted buildings (`BuildingClass`) are supported but **opt-in only**: set
+`BuildingIdleTurretSway=yes` in the building section (or in `[General]` to enable every turreted
+building). Default is `no`. While a building has a target it is handed back to the engine
+immediately; when idle it uses the same scan parameters (`TurretTurnRate`, `MinIdleScanTime`,
+`MaxIdleScanTime`, `MinIdleScanAngle`, `MaxIdleScanAngle`, `IdleScanDelay`) as units. A building's
+scan base is always its current turret facing; `IdleScanAngleReference` applies to units only.
+
 ## Installation
 
 1. Copy `TurretIdleSway.dll` into the game root folder (next to `gamemd.exe` / `Syringe.exe`, same
@@ -83,14 +95,17 @@ Key macros (already in `build.bat`): `SYR_VER=2` (without it `DEFINE_HOOK` expan
   recentering is skipped and the turret is stepped with `SecondaryFacing.SetCurrent`. A target
   immediately returns control to the engine.
 - Hooks `0x736BBB` ("no target and moving") only to clear the scan state when a unit starts moving.
+- Hooks `0x43FE69` (`BuildingClass::AI`) for turreted buildings. Building turret frames are driven by
+  `PrimaryFacing` (`BuildingClass::Set_Turret_Frame`), so buildings are rotated on `PrimaryFacing`
+  while units use `SecondaryFacing`. A building is handed back to the engine as soon as it has a
+  target.
 - Randomness uses `ScenarioClass::Instance->Random.RandomRanged` (sync-safe for multiplayer).
 - Handles `Turret=yes` units only, and never units with `TurretSpins`.
 
 Known limitations (first release):
 
 - Scan state is not serialized: after loading a save, a unit restarts its scan from the current angle.
-- No multiple-turret support; only `SecondaryFacing` is handled.
-- No explicit mutex with Kratos `TurretSpin` other than the automatic step-aside above.
+- No multiple-turret support (one turret per unit; buildings rotate via `PrimaryFacing`).
 - Per-unit config is cached after the first read; ini changes need a game restart.
 
 ## Maintenance conventions
@@ -102,5 +117,5 @@ Known limitations (first release):
 
 ## Status
 
-- Builds with MSVC 14.44 (x86, /MT), DLL 143360 bytes; `.syhks00` hook section and hook names verified.
+- Builds with MSVC 14.44 (x86, /MT), DLL 143872 bytes; `.syhks00` hook section and hook names verified.
 - Not yet tested in-game on this machine.

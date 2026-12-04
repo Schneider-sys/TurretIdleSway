@@ -15,6 +15,7 @@
 
 #include <Syringe.h>
 #include <Helpers/Macro.h>
+#include <BuildingClass.h>
 
 #include <cctype>
 #include <cstdlib>
@@ -56,6 +57,7 @@ namespace
 		double idleDelaySec = 0.0;      // 进入空闲后延迟多久开始扫视
 		bool   referenceUnit = false;   // false=相对炮塔朝向(默认)，true=相对单位朝向
 		bool   kratosTurretSpin = false; // 该单位启用了 Kratos TurretSpin（它优先）
+		bool   buildingSway = false;     // 建筑：BuildingIdleTurretSway（默认 no）
 	};
 
 	struct State
@@ -242,6 +244,10 @@ namespace
 		if (c.enabled && c.maxAngleDeg <= c.minAngleDeg && c.maxAngleDeg <= 0.0)
 			c.enabled = false;
 
+		char bsw[16] = { 0 };
+		ReadParam(unitId, "BuildingIdleTurretSway", "no", bsw, sizeof(bsw));
+		c.buildingSway = (_stricmp(bsw, "yes") == 0 || _stricmp(bsw, "true") == 0 || std::atoi(bsw) != 0);
+
 		c.kratosTurretSpin = KratosTurretSpinEnabled(unitId);
 		return c;
 	}
@@ -293,8 +299,13 @@ namespace
 		return rot;
 	}
 
-	bool UpdateSway(TechnoClass* pThis, short curRaw, const Cfg& cfg, const char* id)
+	bool UpdateSway(TechnoClass* pThis, short curRaw, const Cfg& cfg, const char* id, bool usePrimary = false)
 {
+	FacingClass& facing = usePrimary ? pThis->PrimaryFacing : pThis->SecondaryFacing;
+	// 基准：单位按 referenceUnit 选择炮塔/车体朝向；建筑写死用炮塔当前朝向（PrimaryFacing）。
+	const short baseNow = (cfg.referenceUnit && !usePrimary)
+		? static_cast<short>(pThis->PrimaryFacing.Current().Raw)
+		: static_cast<short>(facing.Current().Raw);
 	if (!CanSway(pThis))
 	{
 		g_state.erase(static_cast<void*>(pThis));
@@ -308,7 +319,7 @@ namespace
 		ns.active = true;
 		ns.targetRaw = curRaw;
 		ns.wait = 0;
-		ns.baseRaw = static_cast<short>(pThis->PrimaryFacing.Current().Raw);
+		ns.baseRaw = baseNow;
 		ns.delayLeft = static_cast<int>(cfg.idleDelaySec * FramesPerSec);
 		g_state.emplace(static_cast<void*>(pThis), ns);
 		return true;
@@ -321,7 +332,7 @@ namespace
 		st.active = true;
 		st.targetRaw = curRaw;
 		st.wait = 0;
-		st.baseRaw = static_cast<short>(pThis->PrimaryFacing.Current().Raw);
+		st.baseRaw = baseNow;
 		st.delayLeft = static_cast<int>(cfg.idleDelaySec * FramesPerSec);
 		return true;
 	}
@@ -351,9 +362,7 @@ namespace
 		if (st.wait > 0)
 			return true;
 
-		const short baseDir = cfg.referenceUnit
-			? static_cast<short>(pThis->PrimaryFacing.Current().Raw)
-			: st.baseRaw;
+		const short baseDir = baseNow;
 		const int minRaw = static_cast<int>(cfg.minAngleDeg * RawPerDeg);
 		const int maxRaw = static_cast<int>(cfg.maxAngleDeg * RawPerDeg);
 		st.targetRaw = WrapShort(static_cast<int>(baseDir) + RandInt(minRaw, maxRaw));
@@ -368,7 +377,7 @@ namespace
 	const int step = diff > 0 ? (rotStep < diff ? rotStep : diff)
 	                          : (-rotStep > diff ? -rotStep : diff);
 	const short next = WrapShort(static_cast<int>(curRaw) + step);
-	pThis->SecondaryFacing.SetCurrent(DirStruct(static_cast<short>(next)));
+	facing.SetCurrent(DirStruct(static_cast<short>(next)));
 	return true;
 }
 
@@ -414,6 +423,29 @@ DEFINE_HOOK(0x736BCA, UnitClass_Rotation_SetTurretFacing_NoTargetAndStanding, 0x
 		return 0;
 	return 0x736BE2;
 }
+
+	// 建筑：有炮塔的建筑空闲（无目标）时扫视；由 BuildingIdleTurretSway=yes 显式开启，默认 no。
+	DEFINE_HOOK(0x43FE69, BuildingClass_AI_IdleTurretSway, 0xA)
+	{
+		GET(BuildingClass*, pThis, ESI);
+
+		const Cfg* cfg = GetCfg(pThis->GetTechnoType()->ID);
+		if (!cfg || !cfg->buildingSway)
+			return 0;
+
+		if (pThis->Target != nullptr)
+		{
+			auto it = g_state.find(static_cast<void*>(pThis));
+			if (it != g_state.end())
+				it->second.active = false;
+			return 0;
+		}
+
+		DirStruct cur = pThis->PrimaryFacing.Current();
+		if (!UpdateSway(pThis, cur.Raw, *cfg, pThis->GetTechnoType()->ID, true))
+			return 0;
+		return 0;
+	}
 
 bool __stdcall DllMain(HANDLE hInstance, DWORD dwReason, LPVOID)
 {

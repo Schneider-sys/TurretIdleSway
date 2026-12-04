@@ -1,0 +1,4 @@
+TurretIdleSway.cpp
+D:\Toos\DSH_Works\_tmp\gh\Phobos-YRpp\Randomizer.h(16) : warning C4731: “Randomizer::RandomRanged”: 框架指针寄存器“ebp”被内联程序集代码修改
+  正在创建库 TurretIdleSway.lib 和对象 TurretIdleSway.exp
+[OK] TurretIdleSway.dll built.

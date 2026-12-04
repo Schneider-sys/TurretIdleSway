@@ -2,13 +2,14 @@
 
 [English](README.md) | **简体中文**
 
-独立 Syringe 扩展 DLL。让有炮塔的单位在**无目标、未移动**时，炮塔在基准朝向附近
-缓慢、随机地扫视；目标出现后引擎立即按原版逻辑瞄准，不干扰战斗。
+独立 Syringe 扩展 DLL。让有炮塔的单位与有炮塔的建筑在**无目标、未移动**时，炮塔在基准朝向
+附近缓慢、随机地扫视；目标出现后引擎立即按原版逻辑瞄准，不干扰战斗。
 
 ## 启用方式（全局开关 + 单位微观覆盖）
 
 - `[General]` 段写 `IdleTurretSway=yes` 全局启用；单位段 `IdleTurretSway=yes/no` 单独覆盖（微观定义）。
 - 两处都不写 = 不启用。
+- 有炮塔的建筑单独控制、默认关闭：建筑段或 `[General]` 写 `BuildingIdleTurretSway=yes` 才启用。
 - 插件读取的规则文件：主规则文件（`rulesmd.ini` / `ra2md.ini` / `rules.ini`）以及它通过 `[$Include]` / `[#include]` 引入的全部 ini（如 `rules_china.ini`、`rules_types.ini`），所有键按「单位段 → `[General]`」顺序查找，再回退内置默认。
 
 ## INI 键（与 RA3 TurretAIUpdate 的 XML 字段同名）
@@ -23,6 +24,7 @@
 | `MaxIdleScanAngle` | 相对基准的偏角上限，度 | 90.0 |
 | `IdleScanAngleReference` | 偏角基准：`Unit`=单位当前朝向（默认），`Turret`=接管时炮塔固定基准（RA3 语义近似） | Unit |
 | `IdleScanDelay` | 进入空闲后延迟多久开始第一次扫视，秒 | 0（立即） |
+| `BuildingIdleTurretSway` | 有炮塔建筑是否空闲扫视（建筑段或 `[General]`），默认 `no` | no |
 
 例（完整片段见同目录 `settings.example.ini`）：
 
@@ -50,9 +52,18 @@ IdleScanDelay=0
   不抢炮塔朝向，由 Kratos 接管。启用判定：单位段写了 `TurretSpin.Speed`（非 0），或
   `AttachEffectTypes` 里引用了 `TurretSpin`。
 - `TurretTurnRate<=0` 视为禁用。
+- 建筑：只要有目标就立即交还引擎；空闲时按同一套参数扫视，**偏角基准固定为炮塔当前朝向**
+  （`IdleScanAngleReference` 只对单位生效）。
 - `IdleScanAngleReference=Unit`（默认）：每轮以车体当前朝向为基准，车体转向后扫视范围跟着转。
   `Turret`：接管瞬间把炮塔朝向记为固定基准，扫视围绕它，不会随机游走；引擎里没有 RA3 的
   `NaturalTurretAngle` 数据，这是对 RA3 语义的近似。
+
+## 建筑
+
+有炮塔的建筑（`BuildingClass`）同样支持，但**默认关闭、按建筑开启**：在建筑段（或 `[General]`
+全局）写 `BuildingIdleTurretSway=yes`。建筑只要有目标就立即交还引擎；空闲时使用与单位相同的
+`TurretTurnRate` / `MinIdleScanTime` / `MaxIdleScanTime` / `MinIdleScanAngle` / `MaxIdleScanAngle` /
+`IdleScanDelay`，偏角基准固定取炮塔当前朝向。
 
 ## 安装
 
@@ -77,10 +88,11 @@ build.bat
   炮塔回正，按状态机每帧用 `SecondaryFacing.SetCurrent` 平滑转动炮塔；有目标即让行。
 - 随机数：`ScenarioClass::Instance->Random.RandomRanged`（引擎同步随机，联机确定性）。
 - 判定：`Turret=yes`、非 `TurretSpins`、单位段 `IdleTurretSway=yes`、存活且不在 Limbo 才接管。
-- 已知限制（第一版）：
+- 建筑分支：hook `0x43FE69`（`BuildingClass::AI`）。建筑炮塔动画帧由 `PrimaryFacing` 驱动
+  （`BuildingClass::Set_Turret_Frame`），所以建筑转 `PrimaryFacing`、单位转 `SecondaryFacing`。
+- 已知限制：
   - 不序列化状态：读档后单位从当前角度重新开始扫视（不影响正确性）。
-  - 不做多炮塔：只处理 `SecondaryFacing`。
-  - 与 Kratos `TurretSpin` 未做显式互斥：同单位同时启用两者时会互相抢炮塔朝向。
+  - 不做多炮塔：每单位只处理一个炮塔朝向。
   - 状态表按指针缓存、单位销毁后条目不回收（每单位几十字节，可忽略）。
   - 每单位配置首次读入后缓存，改 ini 需重开游戏。
 
@@ -94,6 +106,6 @@ build.bat
 
 ## 验证状态
 
-- 已编译通过（MSVC 14.44，x86，/MT 静态 CRT），DLL 109056 字节，`.syhks00` hook 段
+- 已编译通过（MSVC 14.44，x86，/MT 静态 CRT），DLL 143872 字节，`.syhks00` hook 段
   与 hook 名已确认在 DLL 内。
 - 尚未进游戏实测（本机未运行 Red Alert 2: Yuri's Revenge）。
