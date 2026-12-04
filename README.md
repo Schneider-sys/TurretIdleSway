@@ -118,4 +118,5 @@ Known limitations (first release):
 ## Status
 
 - Builds with MSVC 14.44 (x86, /MT), DLL 143872 bytes; `.syhks00` hook section and hook names verified.
-- Not yet tested in-game on this machine.
+- Tested in-game on the latest build: units and turreted buildings scan while idle, movement clears
+  the scan state, and combat instantly takes the turret back.
