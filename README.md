@@ -1,28 +1,34 @@
-# TurretIdleSway —— 有炮塔单位空闲炮塔扫视（RA3 风格）
+# TurretIdleSway — Idle Turret Scanning for RA2/YR (RA3-style)
 
-独立 Syringe 扩展 DLL。让有炮塔的单位在**无目标、未移动**时，炮塔在基准朝向附近
-缓慢、随机地扫视；目标出现后引擎立即按原版逻辑瞄准，不干扰战斗。
+**English** | [简体中文](README.zh-CN.md)
 
-## 启用方式（全局开关 + 单位微观覆盖）
+A standalone Syringe extension DLL for Red Alert 2: Yuri's Revenge. Units with a turret
+slowly scan around their base facing while **idle (no target, not moving)**; as soon as a
+target appears, the engine takes over and aims the turret normally — combat is untouched.
 
-- `[General]` 段写 `IdleTurretSway=yes` 全局启用；单位段 `IdleTurretSway=yes/no` 单独覆盖（微观定义）。
-- 两处都不写 = 不启用。
-- 插件读取的规则文件：主规则文件（`rulesmd.ini` / `ra2md.ini` / `rules.ini`）以及它通过 `[$Include]` / `[#include]` 引入的全部 ini（如 `rules_china.ini`、`rules_types.ini`），所有键按「单位段 → `[General]`」顺序查找，再回退内置默认。
+## Enabling (global switch + per-unit override)
 
-## INI 键（与 RA3 TurretAIUpdate 的 XML 字段同名）
+- Write `IdleTurretSway=yes` in the `[General]` section to enable globally; `IdleTurretSway=yes/no`
+  in a unit section overrides it per unit.
+- If neither is present, the unit is not handled at all.
+- The plugin reads the main rules file (`rulesmd.ini` / `ra2md.ini` / `rules.ini`) **and every ini
+  pulled in through `[$Include]` / `[#include]`** (e.g. `rules_china.ini`, `rules_types.ini`).
+  Every key is resolved in order: unit section → `[General]` → built-in default.
 
-| 键 | 含义 | 默认值 |
+## INI keys (named after RA3 TurretAIUpdate XML fields)
+
+| Key | Meaning | Default |
 |---|---|---|
-| `IdleTurretSway` | 单位段启用开关，写 `yes` 才启用 | no（不启用） |
-| `TurretTurnRate` | 炮塔转速，度/秒 | 360 |
-| `MinIdleScanTime` | 两次扫视间隔下限，秒（只写数字，不要带单位） | 1.0 |
-| `MaxIdleScanTime` | 两次扫视间隔上限，秒 | 5.0 |
-| `MinIdleScanAngle` | 相对基准的偏角下限，度 | -90.0 |
-| `MaxIdleScanAngle` | 相对基准的偏角上限，度 | 90.0 |
-| `IdleScanAngleReference` | 偏角基准：`Unit`=单位当前朝向（默认），`Turret`=接管时炮塔固定基准（RA3 语义近似） | Unit |
-| `IdleScanDelay` | 进入空闲后延迟多久开始第一次扫视，秒 | 0（立即） |
+| `IdleTurretSway` | Enable switch (`[General]` global or unit section) | no |
+| `TurretTurnRate` | Turret turn rate, degrees/second | 360 |
+| `MinIdleScanTime` | Minimum idle pause between scans, seconds | 1.0 |
+| `MaxIdleScanTime` | Maximum idle pause between scans, seconds | 5.0 |
+| `MinIdleScanAngle` | Lower bound of scan offset, degrees | -90.0 |
+| `MaxIdleScanAngle` | Upper bound of scan offset, degrees | 90.0 |
+| `IdleScanAngleReference` | Offset base: `Unit` = unit's current facing (default), `Turret` = fixed turret facing captured on takeover (RA3-like) | Unit |
+| `IdleScanDelay` | Delay before the first scan after going idle, seconds | 0 (immediate) |
 
-例（完整片段见同目录 `settings.example.ini`）：
+Example (see `settings.example.ini` for a full template):
 
 ```ini
 [APOC]
@@ -36,61 +42,64 @@ IdleScanAngleReference=Unit
 IdleScanDelay=0
 ```
 
-说明：
+Notes:
 
-- 偏角默认 `-90.0 ~ 90.0`，左右两侧扫；写 `0.0 ~ 90.0` 则为单侧扫。
-- 单位转速会换算成每帧转动量：ROT = `TurretTurnRate × 256 / (360 × 15)`，360°/s ≈ ROT 17。
-- 等待帧数 = 秒 × 15；随机取 [Min, Max] 之间的整数帧。
-- `IdleScanDelay` 控制「进入空闲状态后多久开始扫视」：等满该时间才开始第一次扫视，
-  默认 `0` 表示进入空闲后立即开始。
-- 有原版 `TurretSpins=yes` 的单位不接管（保持原版常转）。
-- **与 Kratos 的 `TurretSpin` 已适配，TurretSpin 优先**：单位启用了 TurretSpin 时本插件自动让位、
-  不抢炮塔朝向，由 Kratos 接管。启用判定：单位段写了 `TurretSpin.Speed`（非 0），或
-  `AttachEffectTypes` 里引用了 `TurretSpin`。
-- `TurretTurnRate<=0` 视为禁用。
-- `IdleScanAngleReference=Unit`（默认）：每轮以车体当前朝向为基准，车体转向后扫视范围跟着转。
-  `Turret`：接管瞬间把炮塔朝向记为固定基准，扫视围绕它，不会随机游走；引擎里没有 RA3 的
-  `NaturalTurretAngle` 数据，这是对 RA3 语义的近似。
+- Default scan range is `-90.0 ~ 90.0` (both sides of the base facing); `0.0 ~ 90.0` makes a one-sided scan.
+- `TurretTurnRate` is converted to a per-frame step: ROT = `TurretTurnRate × 256 / (360 × 15)`.
+  360°/s ≈ ROT 17.
+- Pause length = seconds × 15 frames, chosen randomly in `[MinIdleScanTime, MaxIdleScanTime]`.
+- `IdleScanDelay` controls "how long after entering idle the first scan begins". Default `0` = start immediately.
+- Units with the original `TurretSpins=yes` are never taken over.
+- **Kratos `TurretSpin` wins**: if a unit enables `TurretSpin` (non-zero `TurretSpin.Speed` or a
+  `TurretSpin` AE in `AttachEffectTypes`), this plugin steps aside and does not fight for the turret.
+- Any `TurretTurnRate <= 0` disables the unit.
+- Rotation always takes the shortest path (normalized to ±180°); it never swings around the back.
+- The scan state is cleared when the unit starts moving, so no stale target angle survives a move.
+- `IdleScanAngleReference=Unit` (default): every new scan is based on the hull's current facing.
+  `Turret`: the turret facing at takeover time is kept as a fixed base; this is an approximation of
+  RA3's `NaturalTurretAngle`, which the YR engine does not expose.
 
-## 安装
+## Installation
 
-1. 只把 `TurretIdleSway.dll` 放到游戏根目录（与 `gamemd.exe` / `Syringe.exe` 同级，和 `Ares.dll`、`Phobos.dll`、`Kratos.dll` 放一起）；不需要单独的 ini 文件。
-2. Syringe 启动游戏时会自动加载该目录下的 DLL（与 Ares/Phobos/Kratos 相同机制）。
-3. 默认不启用；给需要扫视的单位段写 `IdleTurretSway=yes` 即可单独开启。
+1. Copy `TurretIdleSway.dll` into the game root folder (next to `gamemd.exe` / `Syringe.exe`, same
+   place as `Ares.dll`, `Phobos.dll`, `Kratos.dll`). No separate ini file is needed.
+2. Syringe loads the DLL automatically when the game starts.
+3. Disabled by default; enable with `IdleTurretSway=yes` (globally or per unit).
 
-## 编译
+## Build
 
 ```
 build.bat
 ```
 
-需要：MSVC v143 (x86) + Windows SDK 10；YRpp 头（`_tmp\gh\Phobos-YRpp`）。
-关键编译宏（build.bat 已带）：`SYR_VER=2`（不定义时 `DEFINE_HOOK` 会被展开成空宏）、
-`HAS_EXCEPTIONS=0`、`NOMINMAX`、`_CRT_SECURE_NO_WARNINGS`、`_WIN32_WINNT=0x0601`。
+Requires MSVC v143 (x86) + Windows SDK 10 and the YRpp headers (`_tmp\gh\Phobos-YRpp`).
+Key macros (already in `build.bat`): `SYR_VER=2` (without it `DEFINE_HOOK` expands to nothing),
+`HAS_EXCEPTIONS=0`, `NOMINMAX`, `_CRT_SECURE_NO_WARNINGS`, `_WIN32_WINNT=0x0601`.
 
-## 实现
+## Implementation
 
-- 钩子：`0x736BCA`（`UnitClass::Rotation` 的「无目标且站立」分支）。启用时跳过引擎的
-  炮塔回正，按状态机每帧用 `SecondaryFacing.SetCurrent` 平滑转动炮塔；有目标即让行。
-- 随机数：`ScenarioClass::Instance->Random.RandomRanged`（引擎同步随机，联机确定性）。
-- 判定：`Turret=yes`、非 `TurretSpins`、单位段 `IdleTurretSway=yes`、存活且不在 Limbo 才接管。
-- 已知限制（第一版）：
-  - 不序列化状态：读档后单位从当前角度重新开始扫视（不影响正确性）。
-  - 不做多炮塔：只处理 `SecondaryFacing`。
-  - 与 Kratos `TurretSpin` 未做显式互斥：同单位同时启用两者时会互相抢炮塔朝向。
-  - 状态表按指针缓存、单位销毁后条目不回收（每单位几十字节，可忽略）。
-  - 每单位配置首次读入后缓存，改 ini 需重开游戏。
+- Hooks `0x736BCA` (`UnitClass::Rotation` "no target and standing" branch). While active, the engine's
+  recentering is skipped and the turret is stepped with `SecondaryFacing.SetCurrent`. A target
+  immediately returns control to the engine.
+- Hooks `0x736BBB` ("no target and moving") only to clear the scan state when a unit starts moving.
+- Randomness uses `ScenarioClass::Instance->Random.RandomRanged` (sync-safe for multiplayer).
+- Handles `Turret=yes` units only, and never units with `TurretSpins`.
 
-## 维护约定
+Known limitations (first release):
 
-改动 `TurretIdleSway.cpp` 的配置键、默认值或行为时，必须同步更新本 README 与
-`settings.example.ini`；发布前用 `settings.example.ini` 逐项对照 `LoadCfg()` 的键名。
+- Scan state is not serialized: after loading a save, a unit restarts its scan from the current angle.
+- No multiple-turret support; only `SecondaryFacing` is handled.
+- No explicit mutex with Kratos `TurretSpin` other than the automatic step-aside above.
+- Per-unit config is cached after the first read; ini changes need a game restart.
 
-写任何 DLL 都默认内置排查日志：本 DLL 在启动时写 `[init] loaded`、hook 命中时写 `[hook]`、
-状态变化时写 `[单位ID] cur/target/diff/delay/wait/active` 到同目录 `TurretIdleSway.log`。
+## Maintenance conventions
 
-## 验证状态
+- When changing keys, defaults or behavior in `TurretIdleSway.cpp`, update this README,
+  `README.zh-CN.md` and `settings.example.ini` in the same commit.
+- Every DLL ships with debug logging: this one writes `[init] loaded`, `[hook]` hits and
+  `[unit] cur/target/diff/delay/wait/active` lines to `TurretIdleSway.log` next to the DLL.
 
-- 已编译通过（MSVC 14.44，x86，/MT 静态 CRT），DLL 109056 字节，`.syhks00` hook 段
-  与 hook 名已确认在 DLL 内。
-- 尚未进游戏实测（本机未运行 Red Alert 2: Yuri's Revenge）。
+## Status
+
+- Builds with MSVC 14.44 (x86, /MT), DLL 143360 bytes; `.syhks00` hook section and hook names verified.
+- Not yet tested in-game on this machine.
