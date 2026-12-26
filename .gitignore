@@ -1,5 +1,12 @@
+# Build artifacts: never commit DLLs, intermediate objects or logs.
+*.dll
 *.obj
 *.exp
 *.lib
 *.pdb
-_build.log
+*.ilk
+*.log
+
+# Local build output
+/build/
+/dist/
